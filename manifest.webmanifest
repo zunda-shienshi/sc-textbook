@@ -1,0 +1,20 @@
+{
+ "name": "支援士 完全攻略テキスト",
+ "short_name": "支援士テキスト",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#16204a",
+ "theme_color": "#16204a",
+ "icons": [
+  {
+   "src": "icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

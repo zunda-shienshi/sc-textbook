@@ -182,7 +182,14 @@ figure.code{margin:16px 0;border-radius:12px;overflow:hidden;border:1.5px solid 
 
 /* 問題 */
 .qz{border:1.5px solid var(--line);border-radius:16px;padding:14px 14px 10px;margin:16px 0;scroll-margin-top:70px}
-.qh{font-size:13px;font-weight:800;color:var(--pti)}
+.qh{font-size:13px;font-weight:800;color:var(--pti);padding-right:60px;min-height:30px}
+.qz{position:relative}.star{position:absolute;top:6px;right:6px;border:0;background:none;color:var(--sub);min-width:52px;min-height:44px;cursor:pointer;line-height:1;padding:0}
+.star span{display:block;font-size:22px}.star small{display:block;font-size:10.5px;margin-top:2px}.star.on{color:light-dark(#b07d00,#ffd560)}.qz[data-m] .star{display:none}
+.qe .wnote{font-size:14px;font-weight:700;color:var(--exi);background:var(--ex);border-radius:8px;padding:6px 10px}
+.wkf{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin:14px 0}.wkf select{font:inherit;font-size:14px;min-height:44px;width:100%;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 4px}
+.wk{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}.wkq{flex:1;text-align:left;border:0;background:none;color:var(--ink);padding:12px 0;cursor:pointer;line-height:1.55;font:inherit;font-size:15px}.wkq small{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}
+.wkx{flex:none;border:1.5px solid var(--line);border-radius:10px;background:none;color:var(--sub);min-height:40px;padding:0 12px;cursor:pointer;font-size:13px}
+.undo{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:0 14px;margin-top:10px;font-size:14px}
 .qh a{color:inherit}
 .qq{margin:4px 0 12px;font-weight:500}
 .qq p{margin:0 0 .6em}.qq .tw{margin:8px 0}
@@ -316,6 +323,17 @@ const S={read:{},quiz:{},last:null,fs:1,prog:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 if(!S.prog)S.prog={};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// 苦手：間違えると入り、続けて CLEAR_N 回正解すると外れる
+const CLEAR_N=2;
+if(!S.cleared)S.cleared={};
+if(!S.weak){S.weak={};for(const [id,r] of Object.entries(S.quiz))if(!r.ok)S.weak[id]={w:1,s:0,t:r.t}}
+const weakIds=()=>Object.keys(S.weak).filter(id=>D.quizzes[id]);
+function record(id,ok,t,redo){
+  S.quiz[id]={ok,t};
+  const w=S.weak[id];
+  if(!ok){S.weak[id]={w:((w&&w.w)||0)+1,s:0,t};delete S.cleared[id]}
+  else if(w&&!redo){w.s++;if(w.s>=CLEAR_N){delete S.weak[id];S.cleared[id]=t}}
+}
 const applyFs=()=>{root.dataset.size=S.fs};applyFs();
 const ready=Object.keys(D.chapters).map(Number).sort((a,b)=>a-b);
 const all=D.fields.flatMap(f=>f.chapters);
@@ -330,18 +348,17 @@ const qlabel=q=>q.exam?`${esc(EX[q.exam]||q.exam)}　問${q.no}`:`<a href="#c${p
 const I=(p,cls='i')=>`<svg class="${cls}" viewBox="0 0 24 24">${p}</svg>`;
 const ARROW=I('<path d="m9 5 7 7-7 7"/>');
 const CHECK='<span class="ck"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>';
-let ret=null, cur=null, secs=[], curSec=0, pending=null, noAuto=false, qmode='wrong', query='', saveT=0, P=null, backTo='', ticking=false;
+let ret=null, cur=null, secs=[], curSec=0, pending=null, noAuto=false, query='', saveT=0, P=null, backTo='', ticking=false;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 
 function setBar(title,sub='',to=null,showTools=false){
   bs.classList.remove('low');bt.textContent=title;bs.textContent=sub;back.hidden=to===null;backTo=to||'';
-  back.querySelector('span').textContent=to==='kakomon'?'過去問':to==='search'?'検索':to==='mock'?'模試':to==='mockres'?'結果':/^c\d/.test(to||'')?'章':'目次';
+  back.querySelector('span').textContent=to==='kakomon'?'過去問':to==='search'?'検索':to==='review'?'復習':to==='mock'?'模試':to==='mockres'?'結果':/^c\d/.test(to||'')?'章':'目次';
   tools.hidden=!showTools;prog.style.width='0';closeSheet();
 }
 function tabsOn(t){for(const a of document.querySelectorAll('#tabs a'))a.classList.toggle('on',a.dataset.t===t)}
 function quizStats(){const ids=Object.keys(S.quiz).filter(id=>D.quizzes[id]);const ok=ids.filter(id=>S.quiz[id].ok).length;return{n:ids.length,ok,rate:ids.length?Math.round(ok*100/ids.length)+'%':'—'}}
 const nextNo=()=>S.last&&D.chapters[S.last.no]?S.last.no:(ready.find(n=>!S.read[n])||ready[0]||1);
-const wrongN=()=>Object.values(D.quizzes).filter(x=>S.quiz[x.id]&&!S.quiz[x.id].ok).length;
 
 /* ---------- 目次 ---------- */
 function home(){
@@ -360,7 +377,7 @@ function home(){
   <div class="meter"><i style="width:${pct}%"></i></div>${S.mock?`<a class="go" href="#mockrun"><span>途中の模試を続ける<small>残り ${mmss(mockLeft())}</small></span>${ARROW}</a>`:S.mockLast&&S.mockLast.timeup&&!S.mockLast.seen?`<a class="go" href="#mockres"><span>時間切れになった模試の結果を見る</span>${ARROW}</a>`:''}${go}</div></section>
   <div class="pad"><div class="wrap quick">
   <a href="#krand">${I('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>')}過去問<small>ランダム10問</small></a>
-  <a href="#review">${I('<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>')}復習<small>間違えた ${wrongN()}問</small></a>
+  <a href="#review">${I('<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>')}復習<small>苦手 ${weakIds().length}問</small></a>
   <a href="#search">${I('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>')}検索<small>本文・過去問</small></a></div></div>
   <section class="fields pad"><div class="wrap">${D.fields.map(f=>{
     const r=f.chapters.filter(c=>c.ready), done=r.filter(c=>S.read[c.no]).length;
@@ -376,7 +393,8 @@ function home(){
 /* ---------- 問題 ---------- */
 function quizHTML(q,label){
   const fig=q.fig?`<img src="${esc(q.fig)}" alt="問題の図・表" loading="lazy">`:'';
-  return `<div class="qz" data-id="${esc(q.id)}"><div class="qh">${label}</div><div class="qq">${q.q}</div>${fig}<div class="qc">${q.c.map(([k,v])=>`<button type="button" data-k="${esc(k)}"><b>${esc(k)}</b><span>${v}</span></button>`).join('')}</div>${q.exam?`<div class="qsrc">出典：${q.src}</div>`:''}<div class="qe" hidden></div></div>`;
+  const on=!!S.weak[q.id];
+  return `<div class="qz" data-id="${esc(q.id)}"><button type="button" class="star${on?' on':''}" data-star="1" aria-pressed="${on}" aria-label="苦手な問題に登録"><span>${on?'★':'☆'}</span><small>苦手</small></button><div class="qh">${label}</div><div class="qq">${q.q}</div>${fig}<div class="qc">${q.c.map(([k,v])=>`<button type="button" data-k="${esc(k)}"><b>${esc(k)}</b><span>${v}</span></button>`).join('')}</div>${q.exam?`<div class="qsrc">出典：${q.src}</div>`:''}<div class="qe" hidden></div></div>`;
 }
 function showAns(box,k){
   const q=D.quizzes[box.dataset.id], ok=k===q.a;
@@ -389,8 +407,11 @@ function showAns(box,k){
 function answer(btn){
   const box=btn.closest('.qz');if(box.classList.contains('fin'))return;
   const id=box.dataset.id, k=btn.dataset.k, ok=showAns(box,k);
-  S.quiz[id]={ok,t:Date.now()};save();
-  const e=box.querySelector('.qe');const r=e.getBoundingClientRect();
+  const was=!!S.weak[id];record(id,ok,Date.now(),box.dataset.redo);save();setStar(box);
+  const w=S.weak[id], e=box.querySelector('.qe');
+  const note=!ok?'苦手な問題に入れました':was&&!w?'苦手を克服しました':w&&!box.dataset.redo?`苦手：あと${CLEAR_N-w.s}回正解すると外れます`:'';
+  if(note)e.querySelector('.r').insertAdjacentHTML('afterend',`<p class="wnote">${note}</p>`);
+const r=e.getBoundingClientRect();
   if(r.top>innerHeight-140)e.scrollIntoView({behavior:'smooth',block:'start'});
   if(box.dataset.p&&P){P.res[id]=ok;P.pick[id]=k;markStrip(id)}
 }
@@ -488,17 +509,66 @@ function runSearch(){
     return `<a class="hit" href="#kone" data-kq="${esc(h.id)}"><span class="hc">${esc(EX[q.exam]||'')}　問${q.no}</span><span class="hs">${snip(h.txt,h.i,t.length)}</span></a>`}).join(''):'');
 }
 
-/* ---------- 復習 ---------- */
+/* ---------- 苦手の管理・復習 ---------- */
+let wf={field:'',kind:'',sort:'many'}, undo=null;
+const fieldOf=q=>D.fields.find(f=>f.chapters.some(c=>c.no===q.ch));
+function weakList(){
+  let l=weakIds().map(id=>({id,q:D.quizzes[id],w:S.weak[id]}));
+  if(wf.field)l=l.filter(x=>(fieldOf(x.q)||{}).id===wf.field);
+  if(wf.kind)l=l.filter(x=>wf.kind==='exam'?x.q.exam:!x.q.exam);
+  return l.sort(wf.sort==='many'?(a,b)=>b.w.w-a.w.w||b.w.t-a.w.t:(a,b)=>b.w.t-a.w.t);
+}
 function review(){
   cur=null;setBar('復習');tabsOn('review');
-  const q=quizStats(), allq=Object.values(D.quizzes);
-  const wrong=allq.filter(x=>S.quiz[x.id]&&!S.quiz[x.id].ok);
-  const list=qmode==='wrong'?wrong:shuffle(allq.slice()).slice(0,10);
-  view.innerHTML=`<section class="band sb pad"><div class="wrap"><h1>復習</h1><p>解いた問題 ${q.n} / ${allq.length}　正答率 ${q.rate}</p>
-  <div class="seg"><button type="button" data-m="wrong" class="${qmode==='wrong'?'on':''}">間違えた問題（${wrong.length}）</button><button type="button" data-m="rand" class="${qmode==='rand'?'on':''}">ランダムに10問</button></div></div></section>
-  <div class="list pad"><div class="wrap">${list.length?list.map(x=>quizHTML(x,qlabel(x))).join(''):`<p class="empty">${qmode==='wrong'?'間違えた問題はありません。章の確認問題や過去問を解くと、間違えた問題がここに集まります。':'問題がありません。'}</p>`}</div></div>`;
-  window.scrollTo(0,0);
+  const q=quizStats(), total=weakIds().length, cleared=Object.keys(S.cleared).filter(id=>D.quizzes[id]).length, list=weakList();
+  if(wf.field&&!list.length&&!weakIds().some(id=>(fieldOf(D.quizzes[id])||{}).id===wf.field)){wf.field='';return review()}
+  const count=f=>weakIds().filter(id=>(fieldOf(D.quizzes[id])||{}).id===f.id).length;
+  const opt=(v,t,c)=>`<option value="${esc(v)}"${v===c?' selected':''}>${esc(t)}</option>`;
+  const row=(x,i)=>{const t=plain(x.q.q), w=x.w, left=CLEAR_N-w.s;
+    const from=x.q.exam?`${EX[x.q.exam]||''} 問${x.q.no}`:`第${x.q.ch}章 確認問題`;
+    return `<div class="wk"><button type="button" class="wkq" data-wo="${i}">${esc(t.length>52?t.slice(0,52)+'…':t)}<small>${esc(from)}　${w.w?`間違い${w.w}回`:'自分で追加'}　あと${left}回正解で外れる</small></button><button type="button" class="wkx" data-wx="${esc(x.id)}">外す</button></div>`};
+  view.innerHTML=`<section class="band sb pad"><div class="wrap"><h1>復習</h1><p>解いた問題 ${q.n} / ${Object.keys(D.quizzes).length}　正答率 ${q.rate}</p>
+  <div class="stats" style="margin-top:14px"><div><b>${total}<span> 問</span></b><span>苦手な問題</span></div><div><b>${cleared}<span> 問</span></b><span>克服した問題</span></div></div>
+  ${total?`<button type="button" class="go" data-ws="ten"><span>苦手から${Math.min(10,list.length||total)}問を解く<small>${wf.sort==='many'?'間違いの多い順':'新しい順'}に出題</small></span>${ARROW}</button>`:''}</div></section>
+  <div class="list pad"><div class="wrap">
+  <p class="hint" style="padding:8px 0 0">間違えた問題は自動で苦手に入り、続けて${CLEAR_N}回正解すると外れます（答えを見た直後の「もう一度解く」は数えません）。問題の右上の「☆苦手」で、自分で追加もできます。</p>
+  ${undo?`<div class="undo"><span>1問を苦手から外しました</span><button type="button" class="again" data-wu="1">元に戻す</button></div>`:''}
+  ${total?`<div class="wkf">
+    <select data-wf="field" aria-label="分野">${opt('','全分野',wf.field)}${D.fields.filter(count).map(f=>opt(f.id,`${f.id}. ${f.name}（${count(f)}）`,wf.field)).join('')}</select>
+    <select data-wf="kind" aria-label="種類">${opt('','すべて',wf.kind)}${opt('exam','過去問',wf.kind)}${opt('chap','確認問題',wf.kind)}</select>
+    <select data-wf="sort" aria-label="並び順">${opt('many','間違い順',wf.sort)}${opt('new','新しい順',wf.sort)}</select></div>
+    ${list.length?`${list.length>1?`<button type="button" class="relk" data-ws="all"><span>下の ${list.length}問をすべて解く</span>${ARROW}</button>`:''}${list.map(row).join('')}`:'<p class="empty">この条件の苦手な問題はありません。</p>'}`
+   :'<p class="empty">苦手な問題はありません。章の確認問題や過去問を解くと、間違えた問題がここに集まります。</p>'}
+  <h2 class="kh">力だめし</h2><button type="button" class="relk" data-ws="mix"><span>全部の問題からランダムに10問<small>章の確認問題と過去問</small></span>${ARROW}</button>
+  </div></div>`;
+  const y=pending&&pending.y;pending=null;window.scrollTo(0,y||0);
 }
+function startSet(id,title,ids,i){
+  ret={hash:'review',y:scrollY};undo=null;
+  P={id,title,ids,i:i||0,res:{},pick:{},end:false};location.hash=id;
+}
+function weakClick(t){
+  const st=t.closest('[data-star]');if(st){
+    const box=st.closest('.qz'), id=box.dataset.id;
+    if(S.weak[id])delete S.weak[id];else{S.weak[id]={w:0,s:0,t:Date.now(),m:true};delete S.cleared[id]}
+    save();setStar(box);return true}
+  if(location.hash!=='#review')return false;
+  const ws=t.closest('[data-ws]');if(ws){const v=ws.dataset.ws;
+    if(v==='mix')startSet('kmix','ランダム10問（全問題）',shuffle(Object.keys(D.quizzes)).slice(0,10));
+    else{const ids=weakList().map(x=>x.id);
+      if(v==='all')startSet('kweak','苦手な問題',ids);
+      else{const l=ids.length?ids:weakIds();startSet('kweak','苦手な問題',l.slice(0,10))}}
+    return true}
+  const wo=t.closest('[data-wo]');if(wo){startSet('kweak','苦手な問題',weakList().map(x=>x.id),+wo.dataset.wo);return true}
+  const wx=t.closest('[data-wx]');if(wx){const id=wx.dataset.wx, y=scrollY;undo={id,val:S.weak[id]};delete S.weak[id];save();pending={y};review();return true}
+  if(t.closest('[data-wu]')){if(undo){S.weak[undo.id]=undo.val;save()}undo=null;pending={y:scrollY};review();return true}
+  return false;
+}
+function setStar(box){
+  const b=box.querySelector('.star'), on=!!S.weak[box.dataset.id];if(!b)return;
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.firstChild.textContent=on?'★':'☆';
+}
+view.addEventListener('change',e=>{const s=e.target.closest('[data-wf]');if(!s)return;wf[s.dataset.wf]=s.value;pending={y:scrollY};review()});
 
 /* ---------- 過去問 ---------- */
 function kakomonHome(){
@@ -509,7 +579,7 @@ function kakomonHome(){
   <div class="stats" style="margin-top:14px"><div><b>${st.done}<span> / ${st.n}</span></b><span>解いた問題</span></div><div><b>${st.done?Math.round(st.ok*100/st.done)+'%':'—'}</b><span>正答率</span></div></div>
   ${KQ.length?`<a class="go" href="#${S.mock?'mockrun':'mock'}"><span>${S.mock?'途中の模試を続ける':'本番形式の模試'}<small>${S.mock?`残り ${mmss(mockLeft())}`:'25問・40分・最後にまとめて採点'}</small></span>${ARROW}</a>`:''}
   ${KQ.length?`<a class="go" href="#krand"><span>ランダムに10問<small>全${KQ.length}問から出題</small></span>${ARROW}</a>`:''}</div></section>
-  <div class="pad list"><div class="wrap">${KQ.length?`<h2 class="kh">年度別（1回25問）</h2><div class="exl">${D.exams.map(e=>{const s=kstat(KQ.filter(q=>q.exam===e.key));return `<a href="#k${esc(e.key)}"><span class="en">${esc(e.name)}${bar(s)}</span><span class="es">${s.done?`正解 ${s.ok} / ${s.n}`:`${s.n}問`}</span>${ARROW}</a>`}).join('')}</div>
+  <div class="pad list"><div class="wrap">${KQ.length?`<a class="relk" href="#review" style="margin-top:18px"><span>苦手な問題を管理する<small>苦手 ${weakIds().length}問</small></span>${ARROW}</a><h2 class="kh">年度別（1回25問）</h2><div class="exl">${D.exams.map(e=>{const s=kstat(KQ.filter(q=>q.exam===e.key));return `<a href="#k${esc(e.key)}"><span class="en">${esc(e.name)}${bar(s)}</span><span class="es">${s.done?`正解 ${s.ok} / ${s.n}`:`${s.n}問`}</span>${ARROW}</a>`}).join('')}</div>
   <h2 class="kh">分野別</h2><div class="kgrid">${D.fields.map(f=>{const nos=new Set(f.chapters.map(c=>c.no));const l=KQ.filter(q=>nos.has(q.ch));if(!l.length)return'';const s=kstat(l);return `<a href="#kf-${esc(f.id)}"><b>${esc(f.id)}. ${esc(f.name)}</b>${bar(s)}<span>${l.length}問　解いた ${s.done}</span></a>`}).join('')}</div>`:'<p class="empty">過去問は準備中です。</p>'}
   <p class="hint">問題は IPA が公開している情報処理安全確保支援士試験の過去問題です。各問題に出典を記しています。解説はこのアプリによるもので、IPA の見解ではありません。問題に出てくる攻撃の例を、許可なく実際のシステムで試すことは法律で禁止されています。</p></div></div>`;
   window.scrollTo(0,0);
@@ -528,8 +598,8 @@ function startPractice(h){
   practice();
 }
 function practice(){
-  tabsOn('kakomon');cur=null;
-  const from=P.id==='kmock'?'mockres':P.id==='kone'?'search':P.id.startsWith('kc')?'c'+P.id.slice(2):'kakomon';
+  tabsOn(P.id==='kweak'||P.id==='kmix'?'review':'kakomon');cur=null;
+  const from=P.id==='kweak'||P.id==='kmix'?'review':P.id==='kmock'?'mockres':P.id==='kone'?'search':P.id.startsWith('kc')?'c'+P.id.slice(2):'kakomon';
   if(P.end){setBar(P.title,'結果',from);result();return}
   const id=P.ids[P.i], q=D.quizzes[id], last=P.i===P.ids.length-1;
   setBar(P.title,`${P.i+1} / ${P.ids.length}問`,from);
@@ -546,8 +616,8 @@ function result(){
   const n=P.ids.length, ok=P.ids.filter(x=>P.res[x]===true).length, ng=P.ids.filter(x=>P.res[x]===false), un=n-Object.keys(P.res).length;
   view.innerHTML=`<div class="pad"><div class="wrap"><div class="score"><b>${ok} / ${n}</b><span>正解（正答率 ${Math.round(ok*100/n)}%${un?`、未回答 ${un}問`:''}）</span></div>
   ${ng.length?`<button type="button" class="relk" id="retry"><span>間違えた ${ng.length}問だけ解き直す</span>${ARROW}</button>`:''}
-  <div class="exl">${P.ids.map((x,i)=>{const q=D.quizzes[x],r=P.res[x];return `<a href="#${esc(P.id)}" data-ri="${i}"><span class="en" style="font-weight:400">${qlabel(q)}</span><span class="es" style="color:${r===true?'var(--ok)':r===false?'var(--ng)':'var(--sub)'}">${r===true?'正解':r===false?'不正解':'未回答'}</span></a>`}).join('')}</div>
-  <div class="nav2"><button type="button" id="again2">最初から解き直す</button><button type="button" class="pri" id="tolist">過去問の一覧へ</button></div></div></div>`;
+  <div class="exl">${P.ids.map((x,i)=>{const q=D.quizzes[x],r=P.res[x];return `<a href="#${esc(P.id)}" data-ri="${i}"><span class="en" style="font-weight:400">${q.exam?qlabel(q):`第${q.ch}章　確認問題`}</span><span class="es" style="color:${r===true?'var(--ok)':r===false?'var(--ng)':'var(--sub)'}">${r===true?'正解':r===false?'不正解':'未回答'}</span></a>`}).join('')}</div>
+  <div class="nav2"><button type="button" id="again2">最初から解き直す</button><button type="button" class="pri" id="tolist">${P.id==='kweak'||P.id==='kmix'?'復習の画面へ':'過去問の一覧へ'}</button></div></div></div>`;
   window.scrollTo(0,0);
 }
 
@@ -577,7 +647,7 @@ function mockStart(key){
 function mockFinish(){
   const m=S.mock;if(!m)return;
   const now=Date.now(), at=Math.min(now,m.end);let ok=0;
-  for(const id of m.ids){const k=m.ans[id];if(k===undefined)continue;const r=k===D.quizzes[id].a;if(r)ok++;S.quiz[id]={ok:r,t:at}}
+  for(const id of m.ids){const k=m.ans[id];if(k===undefined)continue;const r=k===D.quizzes[id].a;if(r)ok++;record(id,r,at)}
   const score=Math.round(ok*100/m.ids.length);
   S.mockLast={key:m.key,ids:m.ids,ans:m.ans,ok,score,used:at-m.start,t:at,timeup:now>=m.end,seen:false};
   S.mockLog=[{key:m.key,ok,score,used:at-m.start,t:at},...(S.mockLog||[])].slice(0,30);
@@ -723,6 +793,7 @@ function route(){
   else if(h==='mock')mockHome();
   else if(h==='mockrun'){if(S.mock&&mockLeft()>0)mockRun();else{mockFinish();location.replace(S.mockLast?'#mockres':'#mock')}}
   else if(h==='mockres')mockResult();
+  else if(h==='kweak'||h==='kmix')P&&P.id===h?practice():review();
   else if(h==='kmock')P&&P.id==='kmock'?practice():mockResult();
   else if(h==='kone')P&&P.id==='kone'?practice():kakomonHome();
   else if(/^k(rand|f-[A-Z]|c\d{3}|\d{4}[rh]\d\d[aho])$/.test(h))startPractice(h);
@@ -732,11 +803,13 @@ function route(){
 view.addEventListener('click',e=>{
   const t=e.target;
   if(mockClick(t))return;
+  if(weakClick(t))return;
   const qb=t.closest('.qc button');if(qb){answer(qb);return}
   const ag=t.closest('.again');if(ag){
     const box=ag.closest('.qz'), q=D.quizzes[box.dataset.id], inP=box.dataset.p&&P, lab=box.querySelector('.qh').innerHTML;
     if(inP){delete P.pick[q.id];delete P.res[q.id]}
     const tmp=document.createElement('div');tmp.innerHTML=quizHTML(q,lab);const nb=tmp.firstElementChild;box.replaceWith(nb);
+    nb.dataset.redo='1';
     if(inP){nb.dataset.p='1';markStrip(q.id)}
     return}
   // 過去問への入口を開いたとき。ランダム・解き終えた回・解き直しは、新しく作り直す
@@ -754,12 +827,11 @@ view.addEventListener('click',e=>{
     const ri=t.closest('.exl a[data-ri]');if(ri){e.preventDefault();P.end=false;P.i=+ri.dataset.ri;practice();return}
     if(t.closest('#retry')){const ng=P.ids.filter(x=>P.res[x]===false);P={id:P.id,title:P.title.replace(/（解き直し）$/,'')+'（解き直し）',retry:true,ids:ng,i:0,res:{},pick:{},end:false};practice();return}
     if(t.closest('#again2')){P={...P,i:0,res:{},pick:{},end:false};practice();return}
-    if(t.closest('#tolist')){location.hash='kakomon';return}
+    if(t.closest('#tolist')){location.hash=P.id==='kweak'||P.id==='kmix'?'review':'kakomon';return}
   }
-  const m=t.closest('.seg [data-m]');if(m){qmode=m.dataset.m;review();return}
   const f=t.closest('.fsb [data-fs]');if(f){S.fs=+f.dataset.fs;save();applyFs();prefs();return}
-  if(t.id==='rs1'){$('rst').innerHTML='<p>読み終えた章・読み進めた位置・問題と模試の記録を、すべて消します。元に戻せません。</p><button type="button" class="btn red" id="rs2">消す</button> <button type="button" class="btn" id="rs3">やめる</button>';return}
-  if(t.id==='rs2'){S.read={};S.quiz={};S.prog={};S.last=null;delete S.mock;delete S.mockLast;delete S.mockLog;save();prefs();return}
+  if(t.id==='rs1'){$('rst').innerHTML='<p>読み終えた章・読み進めた位置・問題・苦手・模試の記録を、すべて消します。元に戻せません。</p><button type="button" class="btn red" id="rs2">消す</button> <button type="button" class="btn" id="rs3">やめる</button>';return}
+  if(t.id==='rs2'){S.read={};S.quiz={};S.prog={};S.last=null;delete S.mock;delete S.mockLast;delete S.mockLog;S.weak={};S.cleared={};undo=null;save();prefs();return}
   if(t.id==='rs3'){prefs();return}
 });
 back.addEventListener('click',e=>{e.preventDefault();if(ret&&backTo&&ret.hash===backTo)pending={y:ret.y};location.hash=backTo;});

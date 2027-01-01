@@ -248,6 +248,18 @@ figure.code{margin:16px 0;border-radius:12px;overflow:hidden;border:1.5px solid 
 .nav2 button{min-height:54px;border-radius:14px;border:1.5px solid var(--line);background:none;font-weight:700;cursor:pointer}
 .nav2 button.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
 .nav2 button:disabled{opacity:.4}
+#bs.low{color:#ffb4ab;font-weight:800}
+.go+.go{margin-top:10px}button.go{width:100%;border:0;cursor:pointer;text-align:left;font:inherit;font-weight:700}
+.exl button{display:flex;align-items:center;gap:12px;min-height:64px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;cursor:pointer;padding:8px 0;font:inherit}
+.qc button.sel{border-color:var(--gold);background:var(--pt);box-shadow:inset 0 0 0 1.5px var(--gold)}.qc button.sel b{color:var(--pti)}
+.strip button{position:relative}.strip button.ans{background:light-dark(#16204a,#3d56b8);color:#fff;border-color:light-dark(#16204a,#3d56b8)}
+.strip button.flag::after{content:"";position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--gold)}
+#mstrip button.cur{outline:3px solid var(--gold)}
+.strip.mgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;overflow:visible}.mgrid button{width:100%;height:46px}
+.mflag,.mwide{width:100%;margin-top:4px}.mflag.on{border-color:var(--gold);background:var(--ex);color:var(--exi)}
+.mquit{text-align:center;margin-top:10px}.mquit .again{color:var(--sub);font-weight:400}.mquit p{font-size:15px;margin:8px 0}
+.mlog p{display:flex;gap:10px;align-items:center;margin:0;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4}.mlog p span:nth-child(2){flex:1}.mlog .fx{flex:1}.mlog .kb{width:80px;flex:none!important}.mlog b{white-space:nowrap;min-width:3.4em;text-align:right}.mlog b.ok{color:var(--ok)}.mlog b.ng{color:var(--ng)}
+.score .verdict{display:block;font-weight:800;font-size:var(--fs);margin:2px 0 6px}.score .verdict.ok{color:var(--ok)}.score .verdict.ng{color:var(--ng)}
 .score{text-align:center;padding:26px 0 14px}.score b{display:block;font-size:56px;line-height:1.1;color:var(--nink)}.score span{color:var(--sub)}
 
 /* 検索・復習・設定 */
@@ -322,8 +334,8 @@ let ret=null, cur=null, secs=[], curSec=0, pending=null, noAuto=false, qmode='wr
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 
 function setBar(title,sub='',to=null,showTools=false){
-  bt.textContent=title;bs.textContent=sub;back.hidden=to===null;backTo=to||'';
-  back.querySelector('span').textContent=to==='kakomon'?'過去問':to==='search'?'検索':/^c\d/.test(to||'')?'章':'目次';
+  bs.classList.remove('low');bt.textContent=title;bs.textContent=sub;back.hidden=to===null;backTo=to||'';
+  back.querySelector('span').textContent=to==='kakomon'?'過去問':to==='search'?'検索':to==='mock'?'模試':to==='mockres'?'結果':/^c\d/.test(to||'')?'章':'目次';
   tools.hidden=!showTools;prog.style.width='0';closeSheet();
 }
 function tabsOn(t){for(const a of document.querySelectorAll('#tabs a'))a.classList.toggle('on',a.dataset.t===t)}
@@ -345,7 +357,7 @@ function home(){
   <div class="wrap"><p class="k">情報処理安全確保支援士</p><h1>完全攻略テキスト</h1>
   <p class="s">科目A-2・科目B 対応　全${D.total}章（公開中 ${ready.length}章）</p>
   <div class="stats"><div><b>${nRead}<span> / ${ready.length}</span></b><span>読み終えた章</span></div><div><b>${q.rate}</b><span>問題の正答率（${q.n}問）</span></div></div>
-  <div class="meter"><i style="width:${pct}%"></i></div>${go}</div></section>
+  <div class="meter"><i style="width:${pct}%"></i></div>${S.mock?`<a class="go" href="#mockrun"><span>途中の模試を続ける<small>残り ${mmss(mockLeft())}</small></span>${ARROW}</a>`:S.mockLast&&S.mockLast.timeup&&!S.mockLast.seen?`<a class="go" href="#mockres"><span>時間切れになった模試の結果を見る</span>${ARROW}</a>`:''}${go}</div></section>
   <div class="pad"><div class="wrap quick">
   <a href="#krand">${I('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>')}過去問<small>ランダム10問</small></a>
   <a href="#review">${I('<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>')}復習<small>間違えた ${wrongN()}問</small></a>
@@ -371,7 +383,7 @@ function showAns(box,k){
   box.classList.add('fin');
   for(const b of box.querySelectorAll('.qc button')){b.disabled=true;if(b.dataset.k===q.a)b.classList.add('ok');else if(b.dataset.k===k)b.classList.add('ng')}
   const e=box.querySelector('.qe');e.hidden=false;
-  e.innerHTML=`<p class="r ${ok?'ok':'ng'}">${ok?'正解':'不正解'}　答え：${esc(q.a)}</p><div>${q.e}</div>${q.src&&!q.exam?`<p class="src">出典：${q.src}</p>`:''}<button type="button" class="again">もう一度解く</button>`;
+  e.innerHTML=`<p class="r ${ok?'ok':'ng'}">${k==null?'未解答':ok?'正解':'不正解'}　答え：${esc(q.a)}</p><div>${q.e}</div>${q.src&&!q.exam?`<p class="src">出典：${q.src}</p>`:''}<button type="button" class="again">もう一度解く</button>`;
   return ok;
 }
 function answer(btn){
@@ -495,6 +507,7 @@ function kakomonHome(){
   const bar=s=>`<span class="kb"><i class="o" style="width:${s.n?s.ok*100/s.n:0}%"></i><i class="n" style="width:${s.n?s.ng*100/s.n:0}%"></i></span>`;
   view.innerHTML=`<section class="band sb pad"><div class="wrap"><h1>過去問</h1><p>情報処理安全確保支援士試験 午前Ⅱ（現在の科目A-2 に相当）　${(D.exams||[]).length}回・${KQ.length}問</p>
   <div class="stats" style="margin-top:14px"><div><b>${st.done}<span> / ${st.n}</span></b><span>解いた問題</span></div><div><b>${st.done?Math.round(st.ok*100/st.done)+'%':'—'}</b><span>正答率</span></div></div>
+  ${KQ.length?`<a class="go" href="#${S.mock?'mockrun':'mock'}"><span>${S.mock?'途中の模試を続ける':'本番形式の模試'}<small>${S.mock?`残り ${mmss(mockLeft())}`:'25問・40分・最後にまとめて採点'}</small></span>${ARROW}</a>`:''}
   ${KQ.length?`<a class="go" href="#krand"><span>ランダムに10問<small>全${KQ.length}問から出題</small></span>${ARROW}</a>`:''}</div></section>
   <div class="pad list"><div class="wrap">${KQ.length?`<h2 class="kh">年度別（1回25問）</h2><div class="exl">${D.exams.map(e=>{const s=kstat(KQ.filter(q=>q.exam===e.key));return `<a href="#k${esc(e.key)}"><span class="en">${esc(e.name)}${bar(s)}</span><span class="es">${s.done?`正解 ${s.ok} / ${s.n}`:`${s.n}問`}</span>${ARROW}</a>`}).join('')}</div>
   <h2 class="kh">分野別</h2><div class="kgrid">${D.fields.map(f=>{const nos=new Set(f.chapters.map(c=>c.no));const l=KQ.filter(q=>nos.has(q.ch));if(!l.length)return'';const s=kstat(l);return `<a href="#kf-${esc(f.id)}"><b>${esc(f.id)}. ${esc(f.name)}</b>${bar(s)}<span>${l.length}問　解いた ${s.done}</span></a>`}).join('')}</div>`:'<p class="empty">過去問は準備中です。</p>'}
@@ -516,13 +529,13 @@ function startPractice(h){
 }
 function practice(){
   tabsOn('kakomon');cur=null;
-  const from=P.id==='kone'?'search':P.id.startsWith('kc')?'c'+P.id.slice(2):'kakomon';
+  const from=P.id==='kmock'?'mockres':P.id==='kone'?'search':P.id.startsWith('kc')?'c'+P.id.slice(2):'kakomon';
   if(P.end){setBar(P.title,'結果',from);result();return}
   const id=P.ids[P.i], q=D.quizzes[id], last=P.i===P.ids.length-1;
   setBar(P.title,`${P.i+1} / ${P.ids.length}問`,from);
   view.innerHTML=`<div class="pad"><div class="wrap">${P.ids.length>1?`<div class="strip" id="strip">${P.ids.map((x,i)=>{const r=P.res[x];return `<button type="button" data-i="${i}" class="${i===P.i?'cur ':''}${r===true?'ok':r===false?'ng':''}" aria-label="${i+1}問目">${i+1}</button>`}).join('')}</div>
   <p class="hint" style="padding:2px 0" id="pcnt">${pcount()}</p>`:''}${quizHTML(q,qlabel(q))}
-  ${P.ids.length>1?`<div class="nav2"><button type="button" data-go="-1"${P.i?'':' disabled'}>‹ 前の問題</button><button type="button" class="pri" data-go="1">${last?'結果を見る':'次の問題 ›'}</button></div>`:''}
+  ${P.ids.length>1?`<div class="nav2"><button type="button" data-go="-1"${P.i?'':' disabled'}>‹ 前の問題</button><button type="button" class="pri" data-go="1">${last?(P.id==='kmock'?'模試の結果へ':'結果を見る'):'次の問題 ›'}</button></div>`:''}
   <p class="hint">関連する章：<a href="#c${pad(q.ch)}">第${q.ch}章　${esc((byNo[q.ch]||{}).title||'')}</a></p></div></div>`;
   const box=view.querySelector('.qz');box.dataset.p='1';
   if(P.pick[id]!==undefined)showAns(box,P.pick[id]);
@@ -537,6 +550,146 @@ function result(){
   <div class="nav2"><button type="button" id="again2">最初から解き直す</button><button type="button" class="pri" id="tolist">過去問の一覧へ</button></div></div></div>`;
   window.scrollTo(0,0);
 }
+
+/* ---------- 模試（本番形式） ---------- */
+// 科目A-2 と同じ 25問・40分・各4点、基準点は60点（IPA の試験要綱）
+const MOCK_MIN=40, MOCK_N=25, MOCK_PASS=60;
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+const mname=k=>k==='rand'?'全回からランダム':EX[k]||k;
+const mockLeft=()=>S.mock?S.mock.end-Date.now():0;
+const mdate=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
+if(S.mock&&!S.mock.ids.every(id=>D.quizzes[id]))delete S.mock;
+if(S.mockLast&&!S.mockLast.ids.every(id=>D.quizzes[id]))delete S.mockLast;
+// ほぼ同じ問題は、ランダムの1回分に2つ入れない
+const sameKey=q=>(plain(q.q)+q.c.map(c=>plain(c[1])).sort().join('')).replace(/[\s,，、。．.・「」（）()]/g,'');
+function mockPick(key){
+  if(key!=='rand')return KQ.filter(q=>q.exam===key).sort((a,b)=>a.no-b.no).map(q=>q.id);
+  const seen=new Set(), out=[];
+  for(const q of shuffle(KQ.slice())){const k=sameKey(q);if(seen.has(k))continue;seen.add(k);out.push(q.id);if(out.length===MOCK_N)break}
+  return out;
+}
+function mockStart(key){
+  const ids=mockPick(key);if(!ids.length)return;
+  const now=Date.now();
+  S.mock={key,ids,ans:{},flag:{},i:0,rev:false,start:now,end:now+MOCK_MIN*60000};save();
+  location.hash='mockrun';
+}
+function mockFinish(){
+  const m=S.mock;if(!m)return;
+  const now=Date.now(), at=Math.min(now,m.end);let ok=0;
+  for(const id of m.ids){const k=m.ans[id];if(k===undefined)continue;const r=k===D.quizzes[id].a;if(r)ok++;S.quiz[id]={ok:r,t:at}}
+  const score=Math.round(ok*100/m.ids.length);
+  S.mockLast={key:m.key,ids:m.ids,ans:m.ans,ok,score,used:at-m.start,t:at,timeup:now>=m.end,seen:false};
+  S.mockLog=[{key:m.key,ok,score,used:at-m.start,t:at},...(S.mockLog||[])].slice(0,30);
+  delete S.mock;save();
+}
+function mockHome(){
+  cur=null;setBar('模試','','kakomon');tabsOn('kakomon');
+  const log=S.mockLog||[], best=k=>log.filter(x=>x.key===k).reduce((a,x)=>Math.max(a,x.score),-1);
+  const row=k=>{const b=best(k);return `<button type="button" data-ms="${esc(k)}"><span class="en">${esc(mname(k))}</span><span class="es">${b<0?'未受験':`最高 ${b}点`}</span>${ARROW}</button>`};
+  const top=S.mock?`<a class="go" href="#mockrun"><span>途中の模試を続ける<small>${esc(mname(S.mock.key))}　残り ${mmss(mockLeft())}</small></span>${ARROW}</a>`
+    :`<button type="button" class="go" data-ms="rand"><span>ランダムに25問で始める<small>全${KQ.length}問から出題・40分</small></span>${ARROW}</button>`;
+  view.innerHTML=`<section class="band sb pad"><div class="wrap"><h1>本番形式の模試</h1><p>科目A-2（旧 午前Ⅱ）と同じ25問・40分。1問4点の100点満点で、基準点は60点です。</p><div style="margin-top:14px">${top}</div></div></section>
+  <div class="pad list"><div class="wrap">
+  <p class="hint" style="padding-bottom:0">途中では正誤を表示せず、最後にまとめて採点します。画面を閉じても時間は進みます。画面の作りや操作は、本番の試験とは異なります。</p>
+  ${S.mock?'':`<h2 class="kh">年度を選んで始める</h2><div class="exl">${D.exams.map(e=>row(e.key)).join('')}</div>`}
+  ${S.mockLast?`<h2 class="kh">前回の結果</h2><a class="relk" href="#mockres"><span>${esc(mname(S.mockLast.key))}　${S.mockLast.score}点<small>${mdate(S.mockLast.t)}　解説を読み返す</small></span>${ARROW}</a>`:''}
+  ${log.length?`<h2 class="kh">受験の記録</h2><div class="mlog">${log.slice(0,10).map(x=>`<p><span>${mdate(x.t)}</span><span>${esc(mname(x.key))}</span><b class="${x.score>=MOCK_PASS?'ok':'ng'}">${x.score}点</b></p>`).join('')}</div>`:''}
+  </div></div>`;
+  window.scrollTo(0,0);
+}
+function mockBar(){
+  const m=S.mock, left=mockLeft();
+  bs.textContent=`残り ${mmss(left)}　${m.rev?'解答状況':`${m.i+1} / ${m.ids.length}問`}`;
+  bs.classList.toggle('low',left<5*60000);
+}
+const mcls=(m,i)=>{const x=m.ids[i];return `${m.ans[x]!==undefined?'ans ':''}${m.flag[x]?'flag ':''}`};
+function mockRun(){
+  const m=S.mock;cur=null;tabsOn('kakomon');
+  setBar(`模試　${mname(m.key)}`,'','mock');mockBar();
+  const nAns=Object.keys(m.ans).length, nFlag=Object.keys(m.flag).length, n=m.ids.length;
+  const quit=`<div class="mquit" id="mquit"><button type="button" class="again" data-mq="ask">この模試をやめる</button></div>`;
+  if(m.rev){
+    view.innerHTML=`<div class="pad"><div class="wrap"><h2 class="kh">解答状況</h2>
+    <p class="hint" style="padding:4px 0 10px">解答 ${nAns} / ${n}　未解答 ${n-nAns}　後で見直す ${nFlag}<br>番号をタップすると、その問題に戻れます。色が付いた番号は解答済み、金の点は「後で見直す」です。</p>
+    <div class="strip mgrid" id="mstrip">${m.ids.map((x,i)=>`<button type="button" data-mg="${i}" class="${mcls(m,i)}">${i+1}</button>`).join('')}</div>
+    <div class="nav2"><button type="button" data-mr="back">問題に戻る</button><button type="button" class="pri" data-mr="submit">採点して終了</button></div>${quit}</div></div>`;
+    window.scrollTo(0,0);return;
+  }
+  const id=m.ids[m.i], q=D.quizzes[id], last=m.i===n-1;
+  view.innerHTML=`<div class="pad"><div class="wrap"><div class="strip" id="mstrip">${m.ids.map((x,i)=>`<button type="button" data-mg="${i}" class="${mcls(m,i)}${i===m.i?'cur':''}" aria-label="${i+1}問目">${i+1}</button>`).join('')}</div>
+  ${quizHTML(q,`問${m.i+1}`)}
+  <button type="button" class="btn mflag${m.flag[id]?' on':''}" data-mf="1">${m.flag[id]?'「後で見直す」を付けています':'後で見直す'}</button>
+  <div class="nav2"><button type="button" data-mnav="-1"${m.i?'':' disabled'}>‹ 前の問題</button><button type="button" class="pri" data-mnav="1">${last?'解答状況へ':'次の問題 ›'}</button></div>
+  <button type="button" class="btn mwide" data-mr="open">解答状況を見る・終了する</button>${quit}</div></div>`;
+  const box=view.querySelector('.qz');box.dataset.m='1';
+  if(m.ans[id]!==undefined)for(const b of box.querySelectorAll('.qc button'))b.classList.toggle('sel',b.dataset.k===m.ans[id]);
+  const c=view.querySelector('#mstrip .cur');if(c)c.scrollIntoView({block:'nearest',inline:'center'});
+  window.scrollTo(0,0);
+}
+function mockResult(){
+  const L=S.mockLast;if(!L){mockHome();return}
+  cur=null;setBar('模試の結果',mname(L.key),'mock');tabsOn('kakomon');
+  if(!L.seen){L.seen=true;save()}
+  const n=L.ids.length, isOk=x=>L.ans[x]===D.quizzes[x].a, bad=L.ids.filter(x=>!isOk(x)), pass=L.score>=MOCK_PASS;
+  const fields=D.fields.map(f=>{const nos=new Set(f.chapters.map(c=>c.no));const l=L.ids.filter(x=>nos.has(D.quizzes[x].ch));return{f,n:l.length,ok:l.filter(isOk).length}}).filter(x=>x.n);
+  view.innerHTML=`<div class="pad"><div class="wrap">
+  <div class="score"><b>${L.score}点</b><span class="verdict ${pass?'ok':'ng'}">${pass?`基準点（${MOCK_PASS}点）に届きました`:`基準点（${MOCK_PASS}点）まで あと ${MOCK_PASS-L.score}点`}</span>
+  <span>正解 ${L.ok} / ${n}　解答 ${Object.keys(L.ans).length}問　時間 ${mmss(L.used)}${L.timeup?'（時間切れ）':''}</span></div>
+  ${bad.length?`<button type="button" class="relk" data-mv="bad"><span>間違い・未解答の ${bad.length}問を解き直す</span>${ARROW}</button>`:''}
+  <h2 class="kh">分野別</h2><div class="mlog">${fields.map(x=>`<p><span class="fx">${esc(x.f.id)}. ${esc(x.f.name)}</span><span class="kb"><i class="o" style="width:${x.ok*100/x.n}%"></i><i class="n" style="width:${(x.n-x.ok)*100/x.n}%"></i></span><b>${x.ok} / ${x.n}</b></p>`).join('')}</div>
+  <h2 class="kh">問題ごとの結果（タップで解説）</h2><div class="exl">${L.ids.map((x,i)=>{const q=D.quizzes[x], a=L.ans[x], st=a===undefined?'未解答':a===q.a?'正解':'不正解', col=a===undefined?'var(--sub)':a===q.a?'var(--ok)':'var(--ng)', t=plain(q.q);
+    return `<button type="button" data-mv="${i}"><span class="en" style="font-weight:400">問${i+1}　${esc(t.length>34?t.slice(0,34)+'…':t)}</span><span class="es" style="color:${col}">${st}<br>${a===undefined?'':`${esc(a)} → `}${esc(q.a)}</span></button>`}).join('')}</div>
+  <div class="nav2"><button type="button" data-mv="menu">模試の一覧へ</button><button type="button" class="pri" data-mv="kako">過去問の一覧へ</button></div></div></div>`;
+  window.scrollTo(0,0);
+}
+// 結果から解説を開く（過去問の画面を使う）
+function mockView(what){
+  const L=S.mockLast;if(!L)return;
+  if(what==='bad'){P={id:'kmock',title:'模試の解き直し',ids:L.ids.filter(x=>L.ans[x]!==D.quizzes[x].a),i:0,res:{},pick:{},end:false}}
+  else{
+    const res={}, pick={};
+    for(const x of L.ids){const a=L.ans[x];pick[x]=a===undefined?null:a;if(a!==undefined)res[x]=a===D.quizzes[x].a}
+    P={id:'kmock',title:'模試の解答と解説',ids:L.ids,i:+what,res,pick,end:false};
+  }
+  location.hash='kmock';
+}
+function mockClick(t){
+  const ms=t.closest('[data-ms]');if(ms){if(S.mock)location.hash='mockrun';else mockStart(ms.dataset.ms);return true}
+  const mv=t.closest('[data-mv]');if(mv){const v=mv.dataset.mv;if(v==='menu')location.hash='mock';else if(v==='kako')location.hash='kakomon';else mockView(v);return true}
+  const m=S.mock;if(!m||location.hash!=='#mockrun')return false;
+  if(mockLeft()<=0){tick();return true}
+  const id=m.ids[m.i];
+  const qb=t.closest('.qc button');if(qb){
+    const k=qb.dataset.k;if(m.ans[id]===k)delete m.ans[id];else m.ans[id]=k;save();
+    for(const b of view.querySelectorAll('.qc button'))b.classList.toggle('sel',b.dataset.k===m.ans[id]);
+    view.querySelector(`#mstrip [data-mg="${m.i}"]`).classList.toggle('ans',m.ans[id]!==undefined);return true}
+  const mf=t.closest('[data-mf]');if(mf){
+    if(m.flag[id])delete m.flag[id];else m.flag[id]=true;save();
+    mf.classList.toggle('on',!!m.flag[id]);mf.textContent=m.flag[id]?'「後で見直す」を付けています':'後で見直す';
+    view.querySelector(`#mstrip [data-mg="${m.i}"]`).classList.toggle('flag',!!m.flag[id]);return true}
+  const g=t.closest('[data-mg]');if(g){m.i=+g.dataset.mg;m.rev=false;save();mockRun();return true}
+  const nv=t.closest('[data-mnav]');if(nv){const d=+nv.dataset.mnav;if(d>0&&m.i===m.ids.length-1)m.rev=true;else m.i=Math.max(0,m.i+d);save();mockRun();return true}
+  const mr=t.closest('[data-mr]');if(mr){
+    if(mr.dataset.mr==='submit'){mockFinish();location.replace('#mockres')}
+    else{m.rev=mr.dataset.mr==='open';save();mockRun()}
+    return true}
+  const mq=t.closest('[data-mq]');if(mq){
+    const a=mq.dataset.mq;
+    if(a==='ask')$('mquit').innerHTML='<p>やめると、この模試は採点されず、解答も残りません。</p><button type="button" class="btn red" data-mq="yes">やめる</button> <button type="button" class="btn" data-mq="no">続ける</button>';
+    else if(a==='no')mockRun();
+    else{delete S.mock;save();location.replace('#mock')}
+    return true}
+  return false;
+}
+function tick(){
+  if(!S.mock)return;
+  const h=location.hash.slice(1);
+  if(mockLeft()<=0){mockFinish();if(h==='mockrun')location.replace('#mockres');else if(h==='mock'||h==='kakomon'||!h)route();return}
+  if(h==='mockrun')mockBar();
+}
+setInterval(tick,500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 
 /* ---------- 設定 ---------- */
 function prefs(){
@@ -567,6 +720,10 @@ function route(){
   else if(h==='review')review();
   else if(h==='prefs')prefs();
   else if(h==='kakomon')kakomonHome();
+  else if(h==='mock')mockHome();
+  else if(h==='mockrun'){if(S.mock&&mockLeft()>0)mockRun();else{mockFinish();location.replace(S.mockLast?'#mockres':'#mock')}}
+  else if(h==='mockres')mockResult();
+  else if(h==='kmock')P&&P.id==='kmock'?practice():mockResult();
   else if(h==='kone')P&&P.id==='kone'?practice():kakomonHome();
   else if(/^k(rand|f-[A-Z]|c\d{3}|\d{4}[rh]\d\d[aho])$/.test(h))startPractice(h);
   else home();
@@ -574,6 +731,7 @@ function route(){
 
 view.addEventListener('click',e=>{
   const t=e.target;
+  if(mockClick(t))return;
   const qb=t.closest('.qc button');if(qb){answer(qb);return}
   const ag=t.closest('.again');if(ag){
     const box=ag.closest('.qz'), q=D.quizzes[box.dataset.id], inP=box.dataset.p&&P, lab=box.querySelector('.qh').innerHTML;
@@ -591,7 +749,7 @@ view.addEventListener('click',e=>{
   const hit=t.closest('.hit');if(hit){if(hit.dataset.kq){P={id:'kone',title:'検索した過去問',ids:[hit.dataset.kq],i:0,res:{},pick:{},end:false}}else pending={s:hit.dataset.s};return}
   const dn=t.closest('#done');if(dn){noAuto=true;if(S.read[cur])delete S.read[cur];else{S.read[cur]=Date.now();S.prog[cur]=100}save();markDone();return}
   const sb=t.closest('#strip button');if(sb&&P){P.i=+sb.dataset.i;practice();return}
-  const g=t.closest('.nav2 [data-go]');if(g&&P){const d=+g.dataset.go;if(d>0&&P.i===P.ids.length-1)P.end=true;else P.i=Math.max(0,Math.min(P.ids.length-1,P.i+d));practice();return}
+  const g=t.closest('.nav2 [data-go]');if(g&&P){const d=+g.dataset.go;if(d>0&&P.i===P.ids.length-1){if(P.id==='kmock'){location.hash='mockres';return}P.end=true}else P.i=Math.max(0,Math.min(P.ids.length-1,P.i+d));practice();return}
   if(P&&P.end){
     const ri=t.closest('.exl a[data-ri]');if(ri){e.preventDefault();P.end=false;P.i=+ri.dataset.ri;practice();return}
     if(t.closest('#retry')){const ng=P.ids.filter(x=>P.res[x]===false);P={id:P.id,title:P.title.replace(/（解き直し）$/,'')+'（解き直し）',retry:true,ids:ng,i:0,res:{},pick:{},end:false};practice();return}
@@ -600,8 +758,8 @@ view.addEventListener('click',e=>{
   }
   const m=t.closest('.seg [data-m]');if(m){qmode=m.dataset.m;review();return}
   const f=t.closest('.fsb [data-fs]');if(f){S.fs=+f.dataset.fs;save();applyFs();prefs();return}
-  if(t.id==='rs1'){$('rst').innerHTML='<p>読み終えた章・読み進めた位置・問題の記録を、すべて消します。元に戻せません。</p><button type="button" class="btn red" id="rs2">消す</button> <button type="button" class="btn" id="rs3">やめる</button>';return}
-  if(t.id==='rs2'){S.read={};S.quiz={};S.prog={};S.last=null;save();prefs();return}
+  if(t.id==='rs1'){$('rst').innerHTML='<p>読み終えた章・読み進めた位置・問題と模試の記録を、すべて消します。元に戻せません。</p><button type="button" class="btn red" id="rs2">消す</button> <button type="button" class="btn" id="rs3">やめる</button>';return}
+  if(t.id==='rs2'){S.read={};S.quiz={};S.prog={};S.last=null;delete S.mock;delete S.mockLast;delete S.mockLog;save();prefs();return}
   if(t.id==='rs3'){prefs();return}
 });
 back.addEventListener('click',e=>{e.preventDefault();if(ret&&backTo&&ret.hash===backTo)pending={y:ret.y};location.hash=backTo;});
@@ -613,6 +771,7 @@ document.getElementById('tabs').addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 window.addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll)}},{passive:true});
 window.addEventListener('hashchange',route);
+if(S.mock&&mockLeft()<=0)mockFinish();
 route();
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }

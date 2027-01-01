@@ -318,12 +318,12 @@ const qlabel=q=>q.exam?`${esc(EX[q.exam]||q.exam)}　問${q.no}`:`<a href="#c${p
 const I=(p,cls='i')=>`<svg class="${cls}" viewBox="0 0 24 24">${p}</svg>`;
 const ARROW=I('<path d="m9 5 7 7-7 7"/>');
 const CHECK='<span class="ck"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>';
-let cur=null, secs=[], curSec=0, pending=null, noAuto=false, qmode='wrong', query='', saveT=0, P=null, backTo='', ticking=false;
+let ret=null, cur=null, secs=[], curSec=0, pending=null, noAuto=false, qmode='wrong', query='', saveT=0, P=null, backTo='', ticking=false;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 
 function setBar(title,sub='',to=null,showTools=false){
   bt.textContent=title;bs.textContent=sub;back.hidden=to===null;backTo=to||'';
-  back.querySelector('span').textContent=to==='kakomon'?'過去問':'目次';
+  back.querySelector('span').textContent=to==='kakomon'?'過去問':to==='search'?'検索':/^c\d/.test(to||'')?'章':'目次';
   tools.hidden=!showTools;prog.style.width='0';closeSheet();
 }
 function tabsOn(t){for(const a of document.querySelectorAll('#tabs a'))a.classList.toggle('on',a.dataset.t===t)}
@@ -380,7 +380,13 @@ function answer(btn){
   S.quiz[id]={ok,t:Date.now()};save();
   const e=box.querySelector('.qe');const r=e.getBoundingClientRect();
   if(r.top>innerHeight-140)e.scrollIntoView({behavior:'smooth',block:'start'});
-  if(P&&P.ids.includes(id)){P.res[id]=ok;P.pick[id]=k;const sb=document.querySelector(`#strip [data-i="${P.ids.indexOf(id)}"]`);if(sb)sb.classList.add(ok?'ok':'ng');const ct=$('pcnt');if(ct)ct.textContent=pcount()}
+  if(box.dataset.p&&P){P.res[id]=ok;P.pick[id]=k;markStrip(id)}
+}
+
+function markStrip(id){
+  const sb=document.querySelector(`#strip [data-i="${P.ids.indexOf(id)}"]`);
+  if(sb){sb.classList.toggle('ok',P.res[id]===true);sb.classList.toggle('ng',P.res[id]===false)}
+  const ct=$('pcnt');if(ct)ct.textContent=pcount();
 }
 
 /* ---------- 章 ---------- */
@@ -452,7 +458,7 @@ function search(){
   view.innerHTML=`<section class="band sb pad"><div class="wrap"><h1>検索</h1><div class="sbox">${I('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>')}<input id="q" type="search" placeholder="用語を入力（例：否認防止）" autocomplete="off" enterkeyhint="search" aria-label="本文と過去問を検索"></div></div></section><div class="list pad"><div class="wrap" id="res"></div></div>`;
   const inp=$('q');inp.value=query;
   inp.addEventListener('input',()=>{query=inp.value;runSearch()});
-  runSearch();window.scrollTo(0,0);
+  runSearch();const y=pending&&pending.y;pending=null;window.scrollTo(0,y||0);
   if(!query)setTimeout(()=>inp.focus(),50);
 }
 function snip(txt,i,n){const a=Math.max(0,i-28),b=i+n;return `${a?'…':''}${esc(txt.slice(a,i))}<mark>${esc(txt.slice(i,b))}</mark>${esc(txt.slice(b,b+40))}…`}
@@ -510,14 +516,16 @@ function startPractice(h){
 }
 function practice(){
   tabsOn('kakomon');cur=null;
-  if(P.end){setBar(P.title,'結果','kakomon');result();return}
+  const from=P.id==='kone'?'search':P.id.startsWith('kc')?'c'+P.id.slice(2):'kakomon';
+  if(P.end){setBar(P.title,'結果',from);result();return}
   const id=P.ids[P.i], q=D.quizzes[id], last=P.i===P.ids.length-1;
-  setBar(P.title,`${P.i+1} / ${P.ids.length}問`,'kakomon');
+  setBar(P.title,`${P.i+1} / ${P.ids.length}問`,from);
   view.innerHTML=`<div class="pad"><div class="wrap">${P.ids.length>1?`<div class="strip" id="strip">${P.ids.map((x,i)=>{const r=P.res[x];return `<button type="button" data-i="${i}" class="${i===P.i?'cur ':''}${r===true?'ok':r===false?'ng':''}" aria-label="${i+1}問目">${i+1}</button>`}).join('')}</div>
   <p class="hint" style="padding:2px 0" id="pcnt">${pcount()}</p>`:''}${quizHTML(q,qlabel(q))}
   ${P.ids.length>1?`<div class="nav2"><button type="button" data-go="-1"${P.i?'':' disabled'}>‹ 前の問題</button><button type="button" class="pri" data-go="1">${last?'結果を見る':'次の問題 ›'}</button></div>`:''}
   <p class="hint">関連する章：<a href="#c${pad(q.ch)}">第${q.ch}章　${esc((byNo[q.ch]||{}).title||'')}</a></p></div></div>`;
-  if(P.pick[id]!==undefined)showAns(view.querySelector('.qz'),P.pick[id]);
+  const box=view.querySelector('.qz');box.dataset.p='1';
+  if(P.pick[id]!==undefined)showAns(box,P.pick[id]);
   const c=view.querySelector('#strip .cur');if(c)c.scrollIntoView({block:'nearest',inline:'center'});
   window.scrollTo(0,0);
 }
@@ -559,7 +567,7 @@ function route(){
   else if(h==='review')review();
   else if(h==='prefs')prefs();
   else if(h==='kakomon')kakomonHome();
-  else if(h==='kone'&&P)practice();
+  else if(h==='kone')P&&P.id==='kone'?practice():kakomonHome();
   else if(/^k(rand|f-[A-Z]|c\d{3}|\d{4}[rh]\d\d[aho])$/.test(h))startPractice(h);
   else home();
 }
@@ -567,7 +575,18 @@ function route(){
 view.addEventListener('click',e=>{
   const t=e.target;
   const qb=t.closest('.qc button');if(qb){answer(qb);return}
-  const ag=t.closest('.again');if(ag){const box=ag.closest('.qz');const q=D.quizzes[box.dataset.id];if(P&&P.pick[q.id]!==undefined){delete P.pick[q.id];delete P.res[q.id]}const lab=box.querySelector('.qh').innerHTML;box.outerHTML=quizHTML(q,lab);return}
+  const ag=t.closest('.again');if(ag){
+    const box=ag.closest('.qz'), q=D.quizzes[box.dataset.id], inP=box.dataset.p&&P, lab=box.querySelector('.qh').innerHTML;
+    if(inP){delete P.pick[q.id];delete P.res[q.id]}
+    const tmp=document.createElement('div');tmp.innerHTML=quizHTML(q,lab);const nb=tmp.firstElementChild;box.replaceWith(nb);
+    if(inP){nb.dataset.p='1';markStrip(q.id)}
+    return}
+  // 過去問への入口を開いたとき。ランダム・解き終えた回・解き直しは、新しく作り直す
+  const kl=t.closest('a[href^="#k"]:not([data-ri])');
+  if(kl){
+    if(kl.matches('.relk,.hit'))ret={hash:location.hash.slice(1),y:scrollY};
+    if(P&&P.id===kl.getAttribute('href').slice(1)&&(P.id==='krand'||P.end||P.retry))P=null;
+  }
   const sl=t.closest('.toc a');if(sl){e.preventDefault();const el=$(sl.dataset.s);if(el)el.scrollIntoView({behavior:'smooth'});return}
   const hit=t.closest('.hit');if(hit){if(hit.dataset.kq){P={id:'kone',title:'検索した過去問',ids:[hit.dataset.kq],i:0,res:{},pick:{},end:false}}else pending={s:hit.dataset.s};return}
   const dn=t.closest('#done');if(dn){noAuto=true;if(S.read[cur])delete S.read[cur];else{S.read[cur]=Date.now();S.prog[cur]=100}save();markDone();return}
@@ -575,7 +594,7 @@ view.addEventListener('click',e=>{
   const g=t.closest('.nav2 [data-go]');if(g&&P){const d=+g.dataset.go;if(d>0&&P.i===P.ids.length-1)P.end=true;else P.i=Math.max(0,Math.min(P.ids.length-1,P.i+d));practice();return}
   if(P&&P.end){
     const ri=t.closest('.exl a[data-ri]');if(ri){e.preventDefault();P.end=false;P.i=+ri.dataset.ri;practice();return}
-    if(t.closest('#retry')){const ng=P.ids.filter(x=>P.res[x]===false);P={id:P.id,title:P.title.replace(/（解き直し）$/,'')+'（解き直し）',ids:ng,i:0,res:{},pick:{},end:false};practice();return}
+    if(t.closest('#retry')){const ng=P.ids.filter(x=>P.res[x]===false);P={id:P.id,title:P.title.replace(/（解き直し）$/,'')+'（解き直し）',retry:true,ids:ng,i:0,res:{},pick:{},end:false};practice();return}
     if(t.closest('#again2')){P={...P,i:0,res:{},pick:{},end:false};practice();return}
     if(t.closest('#tolist')){location.hash='kakomon';return}
   }
@@ -585,7 +604,7 @@ view.addEventListener('click',e=>{
   if(t.id==='rs2'){S.read={};S.quiz={};S.prog={};S.last=null;save();prefs();return}
   if(t.id==='rs3'){prefs();return}
 });
-back.addEventListener('click',e=>{e.preventDefault();location.hash=backTo;});
+back.addEventListener('click',e=>{e.preventDefault();if(ret&&backTo&&ret.hash===backTo)pending={y:ret.y};location.hash=backTo;});
 document.getElementById('tabs').addEventListener('click',e=>{
   const a=e.target.closest('a');if(!a)return;
   const target=a.getAttribute('href').slice(1), h=location.hash.slice(1);
